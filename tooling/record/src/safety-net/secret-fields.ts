@@ -41,7 +41,7 @@ function checkHeaders(headers: unknown, where: string, found: string[]): void {
   for (const [name, value] of entries(headers)) {
     if (isSecretHeader(name)) {
       check(value, `${where}.${name}`, found);
-    } else if (URL_HEADERS.includes(name)) {
+    } else if (URL_HEADERS.includes(name.toLowerCase())) {
       checkUrl(value, `${where}.${name}`, found);
     }
   }
