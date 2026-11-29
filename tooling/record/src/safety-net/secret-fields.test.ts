@@ -34,6 +34,11 @@ describe("findSecretFields", () => {
     ]);
   });
 
+  it("reads a URL header written with capitals, as the scrubber does", () => {
+    const text = recording({}, { headers: { Location: "/cb?token=hunter2hunter2" } });
+    expect(findSecretFields(text)).toEqual(["exchanges[0].response.headers.Location.query.token"]);
+  });
+
   it("finds form fields and every string under a secret JSON name", () => {
     const text = recording(
       { body: { kind: "form", value: [["password", "fake"]] } },
