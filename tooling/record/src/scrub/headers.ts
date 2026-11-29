@@ -82,7 +82,7 @@ const ACCOUNT_HEADERS = new Set([
 const URL_HEADERS = new Set(["location", "content-location", "referer"]);
 
 /** A URL in angle brackets, as a `Link` header lists them (RFC 8288). */
-const LINK_TARGET = /<([^>]*)>/;
+export const LINK_TARGET = /<([^>]*)>/;
 
 /**
  * Scrubs every header and returns them as one object with lower-case names,

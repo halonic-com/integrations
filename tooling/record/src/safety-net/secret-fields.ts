@@ -1,4 +1,4 @@
-import { isSecretHeader } from "../scrub/headers.ts";
+import { isSecretHeader, LINK_TARGET } from "../scrub/headers.ts";
 import { AUTH_SCHEME, PLACEHOLDER } from "../scrub/patterns.ts";
 import { type FieldKind, isSecretName, jsonFieldKind } from "../scrub/secret-names.ts";
 import { RELATIVE_BASE } from "../scrub/url.ts";
@@ -39,11 +39,30 @@ export function findSecretFields(text: string): string[] {
 
 function checkHeaders(headers: unknown, where: string, found: string[]): void {
   for (const [name, value] of entries(headers)) {
+    const location = `${where}.${name}`;
+    const lower = name.toLowerCase();
     if (isSecretHeader(name)) {
-      check(value, `${where}.${name}`, found);
-    } else if (URL_HEADERS.includes(name.toLowerCase())) {
-      checkUrl(value, `${where}.${name}`, found);
+      check(value, location, found);
+    } else if (URL_HEADERS.includes(lower) || lower === "link") {
+      checkUrlHeader(lower, value, location, found);
     }
+  }
+}
+
+/**
+ * A URL header holds one URL; a `Link` header lists several in angle
+ * brackets, and the scrubber sends each through the URL rules. The recorder
+ * writes header values as strings only, so any other value is reported.
+ */
+function checkUrlHeader(lowerName: string, value: unknown, where: string, found: string[]): void {
+  if (typeof value !== "string") {
+    found.push(where);
+  } else if (lowerName === "link") {
+    for (const [, url] of value.matchAll(new RegExp(LINK_TARGET, "g"))) {
+      checkUrl(url, where, found);
+    }
+  } else {
+    checkUrl(value, where, found);
   }
 }
 
@@ -108,9 +127,14 @@ function isSecretField(name: string, kind: FieldKind): boolean {
   return !PLACEHOLDER.test(name) && isSecretName(name, kind, []);
 }
 
-/** Empty, or a stand-in after an optional auth scheme (`Bearer <scrubbed:secret>`). */
+/**
+ * Empty, or a stand-in after an optional auth scheme (`Bearer <scrubbed:secret>`).
+ * The recorder writes header, query and form values as strings only, so any
+ * other value (an array, as Node reports `set-cookie`) is reported unread.
+ */
 function check(value: unknown, where: string, found: string[]): void {
   if (typeof value !== "string") {
+    found.push(where);
     return;
   }
   const credential = value.replace(AUTH_SCHEME, "");
