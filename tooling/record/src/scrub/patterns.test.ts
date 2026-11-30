@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { looksRandom } from "./patterns.ts";
+import { looksRandom, TOKEN_SHAPES } from "./patterns.ts";
+
+describe("TOKEN_SHAPES", () => {
+  it("scans a long whitespace run in linear time, and still finds the value after an auth scheme", () => {
+    const spaces = " ".repeat(200_000);
+    const text = `x${spaces}y\nAuthorization: Bearer${spaces}FAKEa1B2c3D4e5F6`;
+    const started = performance.now();
+    const found = TOKEN_SHAPES.flatMap((shape) =>
+      [...text.matchAll(shape)].map((match) => match[0]),
+    );
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(found).toEqual(["FAKEa1B2c3D4e5F6"]);
+  });
+});
 
 describe("looksRandom", () => {
   it.each([
