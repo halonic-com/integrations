@@ -12,7 +12,10 @@ export const TOKEN_SHAPES: readonly RegExp[] = [
   // JSON Web Tokens: header and payload are base64url JSON, so both start with "eyJ".
   /eyJ[\w-]{5,}\.eyJ[\w-]{5,}\.[\w-]*/g,
   // The value after an auth scheme, wherever it appears in text, in any case.
-  /(?<=\b(?:Bearer|Basic|Token)\s+)[\w.~+/=-]{8,}/gi,
+  // The lookahead comes first, so the lookbehind only reads back across
+  // whitespace where a value starts, not from inside a long whitespace run:
+  // that took quadratic time.
+  /(?=[\w.~+/=-])(?<=\b(?:Bearer|Basic|Token)\s+)[\w.~+/=-]{8,}/gi,
   // OpenAI, Anthropic and others: sk-..., sk-ant-...
   /\bsk-[\w-]{16,}/g,
   // GitHub
