@@ -42,7 +42,7 @@ function checkHeaders(headers: unknown, where: string, found: string[]): void {
     const location = `${where}.${name}`;
     const lower = name.toLowerCase();
     if (isSecretHeader(name)) {
-      check(value, location, found);
+      checkSecretHeader(value, location, found);
     } else if (URL_HEADERS.includes(lower) || lower === "link") {
       checkUrlHeader(lower, value, location, found);
     }
@@ -63,6 +63,17 @@ function checkUrlHeader(lowerName: string, value: unknown, where: string, found:
     }
   } else {
     checkUrl(value, where, found);
+  }
+}
+
+/**
+ * When a response repeats a header, such as two `Set-Cookie` lines, the
+ * recording holds the values joined by `, `, each scrubbed on its own. Every
+ * part must be a stand-in: `<scrubbed:secret>, hunter2` is still found.
+ */
+function checkSecretHeader(value: unknown, where: string, found: string[]): void {
+  if (typeof value !== "string" || !value.split(", ").every(isStandIn)) {
+    found.push(where);
   }
 }
 
@@ -128,19 +139,19 @@ function isSecretField(name: string, kind: FieldKind): boolean {
 }
 
 /**
- * Empty, or a stand-in after an optional auth scheme (`Bearer <scrubbed:secret>`).
  * The recorder writes header, query and form values as strings only, so any
  * other value (an array, as Node reports `set-cookie`) is reported unread.
  */
 function check(value: unknown, where: string, found: string[]): void {
-  if (typeof value !== "string") {
+  if (typeof value !== "string" || !isStandIn(value)) {
     found.push(where);
-    return;
   }
+}
+
+/** Empty, or a stand-in after an optional auth scheme (`Bearer <scrubbed:secret>`). */
+function isStandIn(value: string): boolean {
   const credential = value.replace(AUTH_SCHEME, "");
-  if (credential !== "" && !PLACEHOLDER.test(credential)) {
-    found.push(where);
-  }
+  return credential === "" || PLACEHOLDER.test(credential);
 }
 
 function parse(text: string): unknown {
