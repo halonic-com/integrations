@@ -62,6 +62,19 @@ describe("findSecretFields", () => {
     ]);
   });
 
+  it("accepts repeated secret headers joined by a comma only when every part is a stand-in", () => {
+    const text = recording(
+      {},
+      { headers: { "set-cookie": "<scrubbed:secret>, <scrubbed:secret>" } },
+    );
+    expect(findSecretFields(text)).toEqual([]);
+    const leaky = recording(
+      {},
+      { headers: { "Set-Cookie": "<scrubbed:secret>, session=hunter2" } },
+    );
+    expect(findSecretFields(leaky)).toEqual(["exchanges[0].response.headers.Set-Cookie"]);
+  });
+
   it("finds form fields and every string under a secret JSON name", () => {
     const text = recording(
       { body: { kind: "form", value: [["password", "fake"]] } },
